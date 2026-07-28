@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sena Search</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, sans-serif; background: #f6f5f1; margin: 0; padding: 24px; color: #1a1a18; }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  .subtitle { font-size: 13px; color: #6b6a63; margin: 0 0 20px; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .metric { background: #efeee7; border-radius: 8px; padding: 16px; }
+  .metric p:first-child { font-size: 13px; color: #6b6a63; margin: 0 0 4px; }
+  .metric p:last-child { font-size: 24px; font-weight: 500; margin: 0; }
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  select { padding: 8px 10px; border-radius: 8px; border: 0.5px solid #cfcdc3; background: white; }
+  .card { background: white; border: 0.5px solid #e0ded4; border-radius: 12px; padding: 16px 20px; display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .card.descartado { opacity: 0.5; }
+  .card-title { font-weight: 500; font-size: 15px; margin: 0 0 2px; }
+  .card-sub { font-size: 13px; color: #6b6a63; margin: 0; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-left: 8px; }
+  .badge.novo { background: #eaf3de; color: #27500a; }
+  .badge.interessante { background: #e6f1fb; color: #0c447c; }
+  .badge.descartado { background: #efeee7; color: #6b6a63; }
+  .price { font-weight: 500; font-size: 17px; margin: 0 0 6px; text-align: right; }
+  .card-right { text-align: right; flex-shrink: 0; }
+  select.status-select { font-size: 12px; padding: 4px 6px; }
+  a { color: inherit; }
+  .empty { text-align: center; color: #6b6a63; padding: 40px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Sena Search</h1>
+  <p class="subtitle">Até $10.500 · até 90k milhas · raio 200mi de Revere, MA</p>
+
+  <div class="metrics">
+    <div class="metric"><p>Carros encontrados</p><p id="m-total">–</p></div>
+    <div class="metric"><p>Novos hoje</p><p id="m-new">–</p></div>
+    <div class="metric"><p>Marcados interessante</p><p id="m-interesting">–</p></div>
+    <div class="metric"><p>Preço médio</p><p id="m-avg">–</p></div>
+  </div>
+
+  <div class="filters">
+    <select id="filter-source">
+      <option value="">Todos os sites</option>
+      <option value="craigslist">Craigslist</option>
+      <option value="cargurus">CarGurus</option>
+      <option value="carmax">CarMax</option>
+      <option value="facebook">Facebook Marketplace</option>
+      <option value="hertz">Hertz Car Sales</option>
+    </select>
+    <select id="filter-status">
+      <option value="">Todos os status</option>
+      <option value="novo">Novo</option>
+      <option value="interessante">Interessante</option>
+      <option value="descartado">Descartado</option>
+    </select>
+    <select id="sort-by">
+      <option value="last_seen_at">Mais recentes</option>
+      <option value="price">Menor preço</option>
+      <option value="mileage">Menor km</option>
+    </select>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://vatolezfkvhbvhlbrjhm.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZhdG9sZXpma3ZoYnZobGJyamhtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNTc5NTIsImV4cCI6MjEwMDgzMzk1Mn0.r4Hw5fyXe_Pii66pNcpbkOR59oe-L24Zj8qcq6Od_rQ";
+  const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const listEl = document.getElementById("list");
+  const sourceFilter = document.getElementById("filter-source");
+  const statusFilter = document.getElementById("filter-status");
+  const sortBy = document.getElementById("sort-by");
+
+  async function loadListings() {
+    let query = client.from("listings").select("*");
+
+    if (sourceFilter.value) query = query.eq("source", sourceFilter.value);
+    if (statusFilter.value) query = query.eq("status", statusFilter.value);
+
+    query = query.order(sortBy.value, { ascending: sortBy.value !== "last_seen_at" });
+
+    const { data, error } = await query;
+    if (error) {
+      listEl.innerHTML = `<p class="empty">Erro ao carregar: ${error.message}</p>`;
+      return;
+    }
+
+    renderMetrics(data);
+    renderList(data);
+  }
+
+  function renderMetrics(data) {
+    document.getElementById("m-total").textContent = data.length;
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById("m-new").textContent = data.filter(d => (d.first_seen_at || "").slice(0, 10) === today).length;
+    document.getElementById("m-interesting").textContent = data.filter(d => d.status === "interessante").length;
+    const priced = data.filter(d => d.price);
+    const avg = priced.length ? Math.round(priced.reduce((s, d) => s + Number(d.price), 0) / priced.length) : 0;
+    document.getElementById("m-avg").textContent = avg ? `$${avg.toLocaleString("en-US")}` : "–";
+  }
+
+  function renderList(data) {
+    if (!data.length) {
+      listEl.innerHTML = `<p class="empty">Nenhum anúncio encontrado ainda. Rode o scraper ou aguarde a próxima atualização automática.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = data.map(item => `
+      <div class="card ${item.status}">
+        <div style="flex:1; min-width:0;">
+          <p class="card-title">${item.title}${item.is_saved_search ? '<span class="badge interessante">verificar no site</span>' : ''}<span class="badge ${item.status}">${item.status}</span></p>
+          <p class="card-sub">${[item.mileage ? item.mileage.toLocaleString('en-US') + ' mi' : null, item.owners ? item.owners + (item.owners === 1 ? ' dono' : ' donos') : null, item.location_text, item.distance_miles ? item.distance_miles + 'mi' : null, item.source].filter(Boolean).join(' · ')}</p>
+        </div>
+        <div class="card-right">
+          <p class="price">${item.price ? '$' + Number(item.price).toLocaleString('en-US') : '–'}</p>
+          <select class="status-select" onchange="updateStatus('${item.id}', this.value)">
+            <option value="novo" ${item.status === 'novo' ? 'selected' : ''}>Novo</option>
+            <option value="interessante" ${item.status === 'interessante' ? 'selected' : ''}>Interessante</option>
+            <option value="descartado" ${item.status === 'descartado' ? 'selected' : ''}>Descartado</option>
+          </select><br/><br/>
+          <a href="${item.source_url}" target="_blank"><button style="font-size:12px; padding:4px 10px;">Ver anúncio ↗</button></a>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  window.updateStatus = async function (id, status) {
+    await client.from("listings").update({ status }).eq("id", id);
+    loadListings();
+  };
+
+  sourceFilter.onchange = loadListings;
+  statusFilter.onchange = loadListings;
+  sortBy.onchange = loadListings;
+
+  loadListings();
+</script>
+</body>
+</html>
