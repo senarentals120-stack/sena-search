@@ -20,6 +20,15 @@ async function scrapeModel(make, model) {
     const link = $(el).find("a").attr("href");
     if (!title || !link) return;
 
+    const price = priceText ? parseInt(priceText, 10) : null;
+    const yearMatch = title.match(/\b(19[9]\d|20[0-2]\d)\b/);
+    const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
+
+    // Ignora anúncios sem ano no título (provável peça/acessório, não carro)
+    if (!year) return;
+    // Ignora preços absurdamente baixos (provável valor de prestação, não do carro)
+    if (price !== null && price < 2000) return;
+
     results.push({
       source: "craigslist",
       source_url: link,
@@ -27,7 +36,8 @@ async function scrapeModel(make, model) {
       title,
       make,
       model,
-      price: priceText ? parseInt(priceText, 10) : null,
+      year,
+      price,
       status: "novo"
     });
   });
