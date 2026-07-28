@@ -37,6 +37,35 @@ function buildLinks() {
       model,
       status: "novo"
     });
+    links.push({
+      source: "hertz",
+      source_url: `https://www.hertzcarsales.com/used-inventory/targeted-results.htm?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&zip=${originZip}&radius=${radiusMiles}&maxPrice=${maxPrice}&maxMileage=${maxMileage}`,
+      is_saved_search: true,
+      title: `${make} ${model} — buscar na Hertz Car Sales`,
+      make,
+      model,
+      status: "novo"
+    });
+
+    links.push({
+      source: "enterprise",
+      source_url: `https://www.enterprisecarsales.com/used-cars/${encodeURIComponent(make.toLowerCase())}/${encodeURIComponent(model.toLowerCase())}?zip=${originZip}&radius=${radiusMiles}&maxPrice=${maxPrice}`,
+      is_saved_search: true,
+      title: `${make} ${model} — buscar na Enterprise Car Sales`,
+      make,
+      model,
+      status: "novo"
+    });
+
+    links.push({
+      source: "avis",
+      source_url: `https://www.avisdirect.com/en/vehicles?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&zip=${originZip}`,
+      is_saved_search: true,
+      title: `${make} ${model} — buscar na Avis Car Sales`,
+      make,
+      model,
+      status: "novo"
+    });
   }
 
   return links;
