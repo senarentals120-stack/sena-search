@@ -48,7 +48,15 @@ exports.handler = async function () {
   }
 
   // Filtra pelo teto de preço (garantia extra além do filtro na URL)
-  const filtered = allResults.filter(r => !r.price || r.price <= filters.maxPrice);
+  const priceFiltered = allResults.filter(r => !r.price || r.price <= filters.maxPrice);
+
+  // Remove duplicatas (mesmo anúncio pode aparecer em buscas de modelos diferentes)
+  const seen = new Set();
+  const filtered = priceFiltered.filter(r => {
+    if (seen.has(r.source_url)) return false;
+    seen.add(r.source_url);
+    return true;
+  });
 
   if (filtered.length > 0) {
     const { error } = await supabase
